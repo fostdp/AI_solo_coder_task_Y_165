@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: heart-valve-backend-data
+  namespace: heart-valve
+  labels:
+    app: heart-valve-simulation
+    component: backend
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 50Gi
+  storageClassName: standard
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: heart-valve-backend-backups
+  namespace: heart-valve
+  labels:
+    app: heart-valve-simulation
+    component: backend
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 100Gi
+  storageClassName: standard
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: heart-valve-influxdb-data
+  namespace: heart-valve
+  labels:
+    app: heart-valve-simulation
+    component: influxdb
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 200Gi
+  storageClassName: standard

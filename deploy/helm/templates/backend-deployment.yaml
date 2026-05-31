@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "heart-valve.fullname" . }}-backend
+  labels:
+    {{- include "heart-valve.labels" . | nindent 4 }}
+    component: backend
+spec:
+  replicas: {{ .Values.replicaCount.backend }}
+  selector:
+    matchLabels:
+      {{- include "heart-valve.selectorLabels" . | nindent 6 }}
+      component: backend
+  template:
+    metadata:
+      labels:
+        {{- include "heart-valve.selectorLabels" . | nindent 8 }}
+        component: backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "heart-valve.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: backend
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}/{{ .Values.image.backend.name }}:{{ .Values.image.backend.tag }}"
+          imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: PORT
+              value: "3000"
+            - name: LOG_LEVEL
+              value: {{ .Values.configmap.logLevel | quote }}
+            - name: BACKUP_SCHEDULE
+              value: {{ .Values.configmap.backupSchedule | quote }}
+            - name: BACKUP_RETENTION_DAYS
+              value: {{ .Values.configmap.backupRetentionDays | quote }}
+            - name: INFLUXDB_ORG
+              value: {{ .Values.configmap.influxdbOrg | quote }}
+            - name: INFLUXDB_BUCKET
+              value: {{ .Values.configmap.influxdbBucket | quote }}
+            - name: CACHE_TTL
+              value: {{ .Values.configmap.cacheTTL | quote }}
+            - name: RATE_LIMIT_WINDOW_MS
+              value: {{ .Values.configmap.rateLimitWindowMs | quote }}
+            - name: RATE_LIMIT_MAX_REQUESTS
+              value: {{ .Values.configmap.rateLimitMaxRequests | quote }}
+            - name: INFLUXDB_URL
+              value: "http://{{ include "heart-valve.fullname" . }}-influxdb:8086"
+            - name: REDIS_URL
+              value: "redis://{{ include "heart-valve.fullname" . }}-redis:6379"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: database-url
+            - name: INFLUXDB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: influxdb-token
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: jwt-secret
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources.backend | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: backups
+              mountPath: /app/backups
+            - name: logs
+              mountPath: /app/logs
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "heart-valve.fullname" . }}-backend-data
+        - name: backups
+          persistentVolumeClaim:
+            claimName: {{ include "heart-valve.fullname" . }}-backend-backups
+        - name: logs
+          emptyDir: {}

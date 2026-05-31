@@ -1,0 +1,19 @@
+apiVersion: v2
+name: heart-valve-simulation
+description: 心脏瓣膜流固耦合模拟系统 - 可弹性伸缩的医疗仿真平台
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - medical
+  - simulation
+  - heart-valve
+  - fsi
+  - cardiovascular
+home: https://github.com/heart-valve/simulation
+sources:
+  - https://github.com/heart-valve/simulation
+maintainers:
+  - name: Heart Valve Team
+    email: dev@heart-valve.example.com
+icon: https://heart-valve.example.com/icon.png

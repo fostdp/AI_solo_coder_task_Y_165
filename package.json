@@ -1,0 +1,17 @@
+{
+  "name": "heart-valve-fsi-simulation",
+  "version": "1.0.0",
+  "description": "心脏瓣膜流固耦合模拟全栈应用",
+  "scripts": {
+    "install:all": "npm install && cd server && npm install && cd ../client && npm install",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "cd server && npm run dev",
+    "client": "cd client && npm run dev"
+  },
+  "keywords": ["heart", "valve", "fsi", "simulation"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

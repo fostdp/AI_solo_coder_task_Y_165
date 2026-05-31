@@ -1,0 +1,171 @@
+replicaCount:
+  backend: 3
+  frontend: 3
+
+image:
+  repository: heart-valve-simulation
+  backend:
+    name: backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  frontend:
+    name: frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  backendPort: 80
+  frontendPort: 80
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  hosts:
+    - host: heart-valve.example.com
+      paths:
+        - path: /api
+          pathType: Prefix
+          backend:
+            service:
+              name: backend
+              port:
+                number: 80
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: frontend
+              port:
+                number: 80
+  tls:
+    - secretName: heart-valve-tls
+      hosts:
+        - heart-valve.example.com
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+resources:
+  backend:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  frontend:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  influxdb:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+  redis:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+persistence:
+  enabled: true
+  storageClass: "standard"
+  accessMode: ReadWriteOnce
+  size:
+    backendData: 50Gi
+    backendBackups: 100Gi
+    influxdb: 200Gi
+
+secrets:
+  create: true
+  name: heart-valve-secrets
+  values:
+    databaseUrl: ""
+    influxdbToken: "CHANGE_ME_IN_PRODUCTION"
+    influxdbUsername: "admin"
+    influxdbPassword: "CHANGE_ME_IN_PRODUCTION"
+    jwtSecret: "CHANGE_ME_IN_PRODUCTION"
+    awsAccessKey: ""
+    awsSecretKey: ""
+
+configmap:
+  logLevel: "info"
+  backupSchedule: "0 */6 * * *"
+  backupRetentionDays: 30
+  influxdbOrg: "heart-valve"
+  influxdbBucket: "flow-field-data"
+  cacheTTL: "3600"
+  rateLimitWindowMs: "60000"
+  rateLimitMaxRequests: "1000"
+
+influxdb:
+  enabled: true
+  image: influxdb:2.7-alpine
+  service:
+    port: 8086
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  service:
+    port: 6379
+
+backup:
+  enabled: true
+  schedule: "0 */6 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 3000
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 3000
+  initialDelaySeconds: 15
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: false
+  allowPrivilegeEscalation: false

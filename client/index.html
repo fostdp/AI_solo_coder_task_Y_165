@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>心脏瓣膜流固耦合模拟</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1>心脏瓣膜流固耦合模拟</h1>
+      <p class="subtitle">FSI Simulation of Heart Valve</p>
+    </header>
+
+    <main class="main-content">
+      <div class="simulation-panel">
+        <div class="canvas-container">
+          <canvas id="simulationCanvas" width="600" height="600"></canvas>
+          <div id="webglContainer" style="display: none; width: 100%; height: 600px;"></div>
+          <div class="canvas-overlay">
+            <div class="phase-indicator">
+              <span class="phase-label">心动周期</span>
+              <div class="phase-bar">
+                <div class="phase-progress" id="phaseProgress"></div>
+              </div>
+              <span class="phase-value" id="phaseValue">0%</span>
+            </div>
+            <div class="view-toggle">
+              <button id="view2DBtn" class="btn btn-sm btn-active">2D视图</button>
+              <button id="view3DBtn" class="btn btn-sm">3D视图</button>
+            </div>
+          </div>
+        </div>
+        
+        <div class="control-buttons">
+          <button id="playPauseBtn" class="btn btn-primary">
+            <span id="playIcon">▶</span>
+            <span id="playText">开始</span>
+          </button>
+          <button id="resetBtn" class="btn btn-secondary">重置</button>
+          <button id="saveBtn" class="btn btn-success">保存模拟</button>
+          <button id="loadBtn" class="btn btn-info">加载模拟</button>
+        </div>
+      </div>
+
+      <aside class="control-panel">
+        <div class="control-group">
+          <h3>生理参数</h3>
+          
+          <div class="slider-container">
+            <label for="pressureDiff">跨瓣压差 (Pa)</label>
+            <input type="range" id="pressureDiff" min="1000" max="20000" value="8000" step="500">
+            <div class="slider-value">
+              <span id="pressureDiffValue">8000</span> Pa
+            </div>
+          </div>
+
+          <div class="slider-container">
+            <label for="valveStiffness">瓣膜刚度 (N/m)</label>
+            <input type="range" id="valveStiffness" min="10000" max="150000" value="50000" step="5000">
+            <div class="slider-value">
+              <span id="valveStiffnessValue">50000</span> N/m
+            </div>
+          </div>
+
+          <div class="slider-container">
+            <label for="heartRate">心率 (bpm)</label>
+            <input type="range" id="heartRate" min="40" max="180" value="75" step="1">
+            <div class="slider-value">
+              <span id="heartRateValue">75</span> bpm
+            </div>
+          </div>
+
+          <div class="slider-container">
+            <label for="prolapseLevel">脱垂程度</label>
+            <input type="range" id="prolapseLevel" min="0" max="3" value="0" step="0.1">
+            <div class="slider-value">
+              <span id="prolapseLevelValue">0.0</span>
+            </div>
+          </div>
+
+          <div class="slider-container">
+            <label for="myocardialRelaxation">心肌松弛性</label>
+            <input type="range" id="myocardialRelaxation" min="0.3" max="1.5" value="1.0" step="0.05">
+            <div class="slider-value">
+              <span id="myocardialRelaxationValue">1.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h3>显示选项</h3>
+          
+          <div class="checkbox-container">
+            <label>
+              <input type="checkbox" id="showVelocity" checked>
+              显示速度场
+            </label>
+          </div>
+          
+          <div class="checkbox-container">
+            <label>
+              <input type="checkbox" id="showVorticity" checked>
+              显示涡度场
+            </label>
+          </div>
+          
+          <div class="checkbox-container">
+            <label>
+              <input type="checkbox" id="showPressure">
+              显示压力场
+            </label>
+          </div>
+
+          <div class="checkbox-container">
+            <label>
+              <input type="checkbox" id="showParticles" checked>
+              显示流体质点
+            </label>
+          </div>
+
+          <div class="slider-container">
+            <label for="speed">模拟速度</label>
+            <input type="range" id="speed" min="0.1" max="3" value="1" step="0.1">
+            <div class="slider-value">
+              <span id="speedValue">1.0</span>x
+            </div>
+          </div>
+        </div>
+
+        <div class="control-group results-group">
+          <h3>实时结果</h3>
+          
+          <div class="result-item">
+            <span class="result-label">返流量</span>
+            <span class="result-value" id="regurgitationValue">0.00</span>
+            <span class="result-unit">mL</span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">返流口面积</span>
+            <span class="result-value" id="regurgitantOrificeValue">0.00</span>
+            <span class="result-unit">cm²</span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">有效瓣口面积</span>
+            <span class="result-value" id="effectiveOrificeValue">0.00</span>
+            <span class="result-unit">cm²</span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">E峰流速</span>
+            <span class="result-value" id="ePeakValue">0.00</span>
+            <span class="result-unit">m/s</span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">E/A比值</span>
+            <span class="result-value" id="eARatioValue">0.00</span>
+            <span class="result-unit"></span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">最大流速</span>
+            <span class="result-value" id="maxVelocityValue">0.00</span>
+            <span class="result-unit">m/s</span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">当前压差</span>
+            <span class="result-value" id="currentPressureValue">0</span>
+            <span class="result-unit">Pa</span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">松弛因子</span>
+            <span class="result-value" id="relaxationFactorValue">1.00</span>
+            <span class="result-unit"></span>
+          </div>
+          
+          <div class="result-item">
+            <span class="result-label">模拟时间</span>
+            <span class="result-value" id="timeValue">0.00</span>
+            <span class="result-unit">s</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h3>保存模拟</h3>
+          <div class="input-container">
+            <label for="simName">模拟名称</label>
+            <input type="text" id="simName" placeholder="输入模拟名称...">
+          </div>
+          <div class="input-container">
+            <label for="simNotes">备注</label>
+            <textarea id="simNotes" rows="3" placeholder="添加备注..."></textarea>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <div class="saved-simulations" id="savedSimulations" style="display: none;">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>已保存的模拟</h3>
+          <button class="close-btn" id="closeModal">&times;</button>
+        </div>
+        <div class="modal-body" id="simulationsList">
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      <p>浸入边界法 × 超弹性模型 × 实时流固耦合</p>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

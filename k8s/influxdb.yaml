@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: heart-valve-influxdb
+  namespace: heart-valve
+  labels:
+    app: heart-valve-simulation
+    component: influxdb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: heart-valve-simulation
+      component: influxdb
+  template:
+    metadata:
+      labels:
+        app: heart-valve-simulation
+        component: influxdb
+    spec:
+      containers:
+      - name: influxdb
+        image: influxdb:2.7-alpine
+        ports:
+        - name: influxdb
+          containerPort: 8086
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2000m"
+            memory: "4Gi"
+        env:
+        - name: DOCKER_INFLUXDB_INIT_MODE
+          value: "setup"
+        - name: DOCKER_INFLUXDB_INIT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: heart-valve-secrets
+              key: influxdb-username
+        - name: DOCKER_INFLUXDB_INIT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: heart-valve-secrets
+              key: influxdb-password
+        - name: DOCKER_INFLUXDB_INIT_ORG
+          value: "heart-valve"
+        - name: DOCKER_INFLUXDB_INIT_BUCKET
+          value: "flow-field-data"
+        - name: DOCKER_INFLUXDB_INIT_ADMIN_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: heart-valve-secrets
+              key: influxdb-token
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8086
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8086
+          initialDelaySeconds: 15
+          periodSeconds: 5
+          timeoutSeconds: 3
+        volumeMounts:
+        - name: influxdb-data
+          mountPath: /var/lib/influxdb2
+      volumes:
+      - name: influxdb-data
+        persistentVolumeClaim:
+          claimName: heart-valve-influxdb-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: heart-valve-influxdb
+  namespace: heart-valve
+  labels:
+    app: heart-valve-simulation
+    component: influxdb
+spec:
+  type: ClusterIP
+  ports:
+  - name: influxdb
+    port: 8086
+    targetPort: 8086
+  selector:
+    app: heart-valve-simulation
+    component: influxdb

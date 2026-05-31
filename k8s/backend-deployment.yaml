@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: heart-valve-simulation-backend
+  namespace: heart-valve
+  labels:
+    app: heart-valve-simulation
+    component: backend
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: heart-valve-simulation
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: heart-valve-simulation
+        component: backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: heart-valve-backend
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: backend
+        image: heart-valve-simulation/backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 3000
+          protocol: TCP
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "512Mi"
+          limits:
+            cpu: "2000m"
+            memory: "2Gi"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 3000
+          initialDelaySeconds: 15
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: "3000"
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: heart-valve-secrets
+              key: database-url
+        - name: INFLUXDB_URL
+          valueFrom:
+            secretKeyRef:
+              name: heart-valve-secrets
+              key: influxdb-url
+        - name: INFLUXDB_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: heart-valve-secrets
+              key: influxdb-token
+        - name: REDIS_URL
+          value: "redis://heart-valve-redis:6379"
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: heart-valve-secrets
+              key: jwt-secret
+        volumeMounts:
+        - name: data-volume
+          mountPath: /app/data
+        - name: backup-volume
+          mountPath: /app/backups
+      volumes:
+      - name: data-volume
+        persistentVolumeClaim:
+          claimName: heart-valve-backend-data
+      - name: backup-volume
+        persistentVolumeClaim:
+          claimName: heart-valve-backend-backups
